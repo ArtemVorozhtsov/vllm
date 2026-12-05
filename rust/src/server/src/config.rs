@@ -521,6 +521,7 @@ impl ServerConfig {
                  does not log request bodies; only DEBUG is supported with --enable-log-requests"
             );
         }
+        vllm_chat::validate_renderer_selection(&self.renderer, registry)?;
         vllm_chat::validate_parser_overrides(
             &self.tool_call_parser,
             &self.reasoning_parser,
