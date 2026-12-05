@@ -7,8 +7,8 @@ use xgrammar_structural_tag::format::Format;
 use crate::output_grammar::{self, OutputGrammarContext};
 
 use super::{
-    DelimitedReasoningParser, DelimitedReasoningParserBuilder, ReasoningDelta, ReasoningParser,
-    Result,
+    CreateReasoningParser, DelimitedReasoningParser, DelimitedReasoningParserBuilder,
+    ReasoningDelta, ReasoningParser, ReasoningParserContext, Result,
 };
 
 /// Reasoning parser for DeepSeek V3 style outputs.
@@ -26,14 +26,13 @@ impl DeepSeekV3ReasoningParser {
     }
 }
 
-impl ReasoningParser for DeepSeekV3ReasoningParser {
-    fn create(tokenizer: DynTokenizer) -> Result<Box<dyn ReasoningParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self::new(tokenizer)?))
+impl CreateReasoningParser for DeepSeekV3ReasoningParser {
+    fn create(ctx: ReasoningParserContext) -> Result<Self> {
+        Self::new(ctx.tokenizer)
     }
+}
 
+impl ReasoningParser for DeepSeekV3ReasoningParser {
     fn initialize(&mut self, prompt_token_ids: &[u32]) -> Result<()> {
         self.inner.initialize(prompt_token_ids)
     }

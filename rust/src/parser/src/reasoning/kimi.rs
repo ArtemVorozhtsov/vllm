@@ -4,8 +4,8 @@
 use vllm_tokenizer::{DecodedText, DynTokenizer};
 
 use super::{
-    DelimitedReasoningParser, DelimitedReasoningParserBuilder, ReasoningDelta, ReasoningParser,
-    Result,
+    CreateReasoningParser, DelimitedReasoningParser, DelimitedReasoningParserBuilder,
+    ReasoningDelta, ReasoningParser, ReasoningParserContext, Result,
 };
 
 /// Reasoning parser for legacy Kimi models that use Unicode thinking tags.
@@ -23,14 +23,13 @@ impl KimiReasoningParser {
     }
 }
 
-impl ReasoningParser for KimiReasoningParser {
-    fn create(tokenizer: DynTokenizer) -> Result<Box<dyn ReasoningParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self::new(tokenizer)?))
+impl CreateReasoningParser for KimiReasoningParser {
+    fn create(ctx: ReasoningParserContext) -> Result<Self> {
+        Self::new(ctx.tokenizer)
     }
+}
 
+impl ReasoningParser for KimiReasoningParser {
     fn initialize(&mut self, prompt_token_ids: &[u32]) -> Result<()> {
         self.inner.initialize(prompt_token_ids)
     }

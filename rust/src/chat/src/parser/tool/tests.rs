@@ -3,13 +3,12 @@
 
 use std::sync::Arc;
 
-use vllm_parser::tool::{Result, ToolParserOutput};
+use vllm_parser::tool::{CreateToolParser, Result, ToolParserContext, ToolParserOutput};
 use vllm_tokenizer::test_utils::TestTokenizer;
 use vllm_tokenizer::{DecodedText, DynTokenizer};
 
 use super::{ToolParser, ToolParserFactory, names};
 use crate::Error;
-use crate::request::ChatTool;
 
 fn tokenizer() -> DynTokenizer {
     Arc::new(TestTokenizer::new())
@@ -17,14 +16,13 @@ fn tokenizer() -> DynTokenizer {
 
 struct FakeToolParser;
 
-impl ToolParser for FakeToolParser {
-    fn create(_tools: &[ChatTool], _tokenizer: DynTokenizer) -> Result<Box<dyn ToolParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self))
+impl CreateToolParser for FakeToolParser {
+    fn create(_ctx: ToolParserContext<'_>) -> Result<Self> {
+        Ok(Self)
     }
+}
 
+impl ToolParser for FakeToolParser {
     fn preserve_special_tokens(&self) -> bool {
         true
     }

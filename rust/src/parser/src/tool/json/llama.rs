@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use vllm_tokenizer::{DecodedText, DynTokenizer};
+use vllm_tokenizer::DecodedText;
 use winnow::ascii::multispace0 as ws0;
 use winnow::combinator::seq;
 use winnow::error::{ModalResult, StrContext};
@@ -14,8 +14,8 @@ use super::{
 };
 use crate::tool::utils::{JsonObjectScanState, parse_buffered_event};
 use crate::tool::{
-    Result, StructuralTagBuilder, Tool, ToolCallDelta, ToolParser, ToolParserError,
-    ToolParserOutput,
+    CreateToolParser, Result, StructuralTagBuilder, Tool, ToolCallDelta, ToolParser,
+    ToolParserContext, ToolParserError, ToolParserOutput,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,14 +132,13 @@ impl Llama3JsonToolParser {
     }
 }
 
-impl ToolParser for Llama3JsonToolParser {
-    fn create(tools: &[Tool], _tokenizer: DynTokenizer) -> Result<Box<dyn ToolParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self::new(tools)))
+impl CreateToolParser for Llama3JsonToolParser {
+    fn create(ctx: ToolParserContext<'_>) -> Result<Self> {
+        Ok(Self::new(ctx.tools))
     }
+}
 
+impl ToolParser for Llama3JsonToolParser {
     fn structural_tag_builder(&self) -> Option<&dyn StructuralTagBuilder> {
         Some(xgrammar_structural_tag::Model::Llama.builder())
     }

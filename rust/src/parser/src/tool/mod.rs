@@ -192,16 +192,24 @@ impl ToolParserOutput {
     }
 }
 
+/// Inputs for building one request's tool parser.
+pub struct ToolParserContext<'a> {
+    /// The request's tools.
+    pub tools: &'a [Tool],
+    /// The model's tokenizer, for parsers that resolve the IDs of their marker
+    /// tokens.
+    pub tokenizer: DynTokenizer,
+}
+
+/// Construction of a registered tool parser. [`ToolParser`] keeps only the
+/// per-stream methods, so internal components need not provide it.
+pub trait CreateToolParser: ToolParser + Sized + 'static {
+    /// Construct a parser instance for one request stream.
+    fn create(ctx: ToolParserContext<'_>) -> Result<Self>;
+}
+
 /// Incremental parser that extracts tool calls from assistant output.
 pub trait ToolParser: Send {
-    /// Construct a boxed parser instance for one request stream.
-    ///
-    /// `tokenizer` is the model's tokenizer, for parsers that resolve the IDs of
-    /// their marker tokens.
-    fn create(tools: &[Tool], tokenizer: DynTokenizer) -> Result<Box<dyn ToolParser>>
-    where
-        Self: Sized + 'static;
-
     /// Return whether decoded output must preserve tokenizer special tokens.
     ///
     /// Some model families emit tool-call sentinels as special tokens. Those

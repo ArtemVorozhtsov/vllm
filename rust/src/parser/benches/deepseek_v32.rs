@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use criterion::{BatchSize, Criterion, Throughput, black_box, criterion_group, criterion_main};
 use vllm_parser::tool::test_utils::test_tools;
-use vllm_parser::tool::{DeepSeekV32ToolParser, Tool, ToolParser};
+use vllm_parser::tool::{
+    CreateToolParser, DeepSeekV32ToolParser, Tool, ToolParser, ToolParserContext,
+};
 use vllm_tokenizer::test_utils::TestTokenizer;
 
 mod utils;
@@ -48,8 +50,13 @@ fn tokenizer() -> TestTokenizer {
 }
 
 fn parser(tools: &[Tool], tokenizer: &TestTokenizer) -> Box<dyn ToolParser> {
-    DeepSeekV32ToolParser::create(tools, Arc::new(tokenizer.clone()))
-        .expect("DeepSeek V3.2 parser should initialize")
+    Box::new(
+        DeepSeekV32ToolParser::create(ToolParserContext {
+            tools,
+            tokenizer: Arc::new(tokenizer.clone()),
+        })
+        .expect("DeepSeek V3.2 parser should initialize"),
+    )
 }
 
 fn run_stream_group(

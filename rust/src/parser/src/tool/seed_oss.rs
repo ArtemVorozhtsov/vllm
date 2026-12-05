@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use vllm_tokenizer::{DecodedText, DynTokenizer, Tokenizer};
+use vllm_tokenizer::{DecodedText, Tokenizer};
 
 use super::qwen_coder::{Qwen3CoderToolParser, QwenCoderConfig};
-use crate::tool::{Result, Tool, ToolParser, ToolParserOutput};
+use crate::tool::{
+    CreateToolParser, Result, Tool, ToolParser, ToolParserContext, ToolParserOutput,
+};
 
 const SEED_OSS_CONFIG: QwenCoderConfig = QwenCoderConfig {
     parser_name: "Seed-OSS",
@@ -57,14 +59,13 @@ impl SeedOssToolParser {
     }
 }
 
-impl ToolParser for SeedOssToolParser {
-    fn create(tools: &[Tool], tokenizer: DynTokenizer) -> Result<Box<dyn ToolParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self::new(tools, tokenizer.as_ref())))
+impl CreateToolParser for SeedOssToolParser {
+    fn create(ctx: ToolParserContext<'_>) -> Result<Self> {
+        Ok(Self::new(ctx.tools, ctx.tokenizer.as_ref()))
     }
+}
 
+impl ToolParser for SeedOssToolParser {
     fn parse_into(&mut self, chunk: DecodedText, output: &mut ToolParserOutput) -> Result<()> {
         self.inner.parse_into(chunk, output)
     }

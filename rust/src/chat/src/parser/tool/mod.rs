@@ -7,6 +7,7 @@ use std::sync::{Arc, LazyLock};
 
 use vllm_tokenizer::DynTokenizer;
 
+use vllm_parser::tool::{CreateToolParser, ToolParserContext};
 pub use vllm_parser::tool::{
     DeepSeekV3ToolParser, DeepSeekV4ToolParser, DeepSeekV31ToolParser, DeepSeekV32ToolParser,
     DeepSeekV41ToolParser, Glm45MoeToolParser, Glm47MoeToolParser, Granite4ToolParser,
@@ -52,9 +53,7 @@ pub mod names {
 
 /// Constructor signature for one registered tool parser implementation.
 type ToolParserCreator = Arc<
-    dyn Fn(&[ChatTool], DynTokenizer) -> vllm_parser::tool::Result<Box<dyn ToolParser>>
-        + Send
-        + Sync,
+    dyn Fn(ToolParserContext<'_>) -> vllm_parser::tool::Result<Box<dyn ToolParser>> + Send + Sync,
 >;
 
 /// Registry and model matcher for tool parsers.
@@ -90,7 +89,7 @@ impl ToolParserFactory {
             .register_parser::<MiMoToolParser>(names::MIMO)
             .register_parser::<MinimaxM2ToolParser>(names::MINIMAX_M2)
             .register_parser::<MinimaxM3ToolParser>(names::MINIMAX_M3)
-            .register_parser::<MistralToolParser>(names::MISTRAL)
+            .register_creator(names::MISTRAL, Arc::new(MistralToolParser::create))
             .register_parser::<Qwen3CoderToolParser>(names::QWEN3_CODER)
             .register_parser::<Qwen3CoderToolParser>(names::QWEN3_XML)
             .register_parser::<Qwen3CoderToolParser>(names::QWEN4)
@@ -144,12 +143,12 @@ impl ToolParserFactory {
         factory
     }
 
-    /// Register one parser type that exposes a static `create()` constructor.
-    pub fn register_parser<T>(&mut self, name: &str) -> &mut Self
-    where
-        T: ToolParser + 'static,
-    {
-        self.register_creator(name, Arc::new(T::create))
+    /// Register one parser type by its [`CreateToolParser`] constructor.
+    pub fn register_parser<T: CreateToolParser>(&mut self, name: &str) -> &mut Self {
+        self.register_creator(
+            name,
+            Arc::new(|ctx| Ok(Box::new(T::create(ctx)?) as Box<dyn ToolParser>)),
+        )
     }
 
     /// Construct a parser from an exact name.
@@ -165,10 +164,12 @@ impl ToolParserFactory {
             available_names: self.list(),
         })?;
 
-        creator.as_ref()(tools, tokenizer).map_err(|error| crate::Error::ParserInitialization {
-            kind: "tool",
-            name: name.to_string(),
-            error: error.into(),
+        creator.as_ref()(ToolParserContext { tools, tokenizer }).map_err(|error| {
+            crate::Error::ParserInitialization {
+                kind: "tool",
+                name: name.to_string(),
+                error: error.into(),
+            }
         })
     }
 

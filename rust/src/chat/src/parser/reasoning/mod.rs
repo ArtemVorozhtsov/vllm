@@ -13,6 +13,7 @@ pub use vllm_parser::reasoning::{
     NemotronV3ReasoningParser, Qwen3ReasoningParser, ReasoningDelta, ReasoningError,
     ReasoningParser, SeedOssReasoningParser, Step3ReasoningParser, Step3p5ReasoningParser,
 };
+use vllm_parser::reasoning::{CreateReasoningParser, ReasoningParserContext};
 use vllm_tokenizer::DynTokenizer;
 
 use crate::parser::ParserFactory;
@@ -43,7 +44,9 @@ pub mod names {
 
 /// Constructor signature for one registered reasoning parser implementation.
 type ReasoningParserCreator = Arc<
-    dyn Fn(DynTokenizer) -> vllm_parser::reasoning::Result<Box<dyn ReasoningParser>> + Send + Sync,
+    dyn Fn(ReasoningParserContext) -> vllm_parser::reasoning::Result<Box<dyn ReasoningParser>>
+        + Send
+        + Sync,
 >;
 
 /// Registry and model matcher for reasoning parsers.
@@ -124,12 +127,12 @@ impl ReasoningParserFactory {
         factory
     }
 
-    /// Register one parser type that exposes a static `create()` constructor.
-    pub fn register_parser<T>(&mut self, name: &str) -> &mut Self
-    where
-        T: ReasoningParser + 'static,
-    {
-        self.register_creator(name, Arc::new(T::create))
+    /// Register one parser type by its [`CreateReasoningParser`] constructor.
+    pub fn register_parser<T: CreateReasoningParser>(&mut self, name: &str) -> &mut Self {
+        self.register_creator(
+            name,
+            Arc::new(|ctx| Ok(Box::new(T::create(ctx)?) as Box<dyn ReasoningParser>)),
+        )
     }
 
     /// Construct a parser from an exact name.
@@ -144,10 +147,12 @@ impl ReasoningParserFactory {
             available_names: self.list(),
         })?;
 
-        creator.as_ref()(tokenizer).map_err(|error| crate::Error::ParserInitialization {
-            kind: "reasoning",
-            name: name.to_string(),
-            error: error.into(),
+        creator.as_ref()(ReasoningParserContext { tokenizer }).map_err(|error| {
+            crate::Error::ParserInitialization {
+                kind: "reasoning",
+                name: name.to_string(),
+                error: error.into(),
+            }
         })
     }
 }

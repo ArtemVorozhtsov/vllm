@@ -5,8 +5,8 @@ use vllm_tokenizer::{DecodedText, DynTokenizer};
 use winnow::error::ErrMode;
 
 use super::{
-    DelimitedReasoningParser, DelimitedReasoningParserBuilder, ReasoningDelta, ReasoningParser,
-    Result,
+    CreateReasoningParser, DelimitedReasoningParser, DelimitedReasoningParserBuilder,
+    ReasoningDelta, ReasoningParser, ReasoningParserContext, Result,
 };
 use crate::utils::{MarkerLike as _, attributed_with_markers};
 
@@ -84,14 +84,13 @@ fn append_delta(target: &mut ReasoningDelta, delta: ReasoningDelta) {
     }
 }
 
-impl ReasoningParser for MiniMaxM3ReasoningParser {
-    fn create(tokenizer: DynTokenizer) -> Result<Box<dyn ReasoningParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self::new(tokenizer)?))
+impl CreateReasoningParser for MiniMaxM3ReasoningParser {
+    fn create(ctx: ReasoningParserContext) -> Result<Self> {
+        Self::new(ctx.tokenizer)
     }
+}
 
+impl ReasoningParser for MiniMaxM3ReasoningParser {
     fn initialize(&mut self, prompt_token_ids: &[u32]) -> Result<()> {
         self.inner.initialize(prompt_token_ids)?;
         self.at_response_start = true;

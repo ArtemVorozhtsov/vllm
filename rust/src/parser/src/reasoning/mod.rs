@@ -120,14 +120,22 @@ impl ReasoningDelta {
     }
 }
 
+/// Inputs for building one request's reasoning parser.
+pub struct ReasoningParserContext {
+    /// The model's tokenizer.
+    pub tokenizer: DynTokenizer,
+}
+
+/// Construction of a registered reasoning parser. [`ReasoningParser`] keeps
+/// only the per-stream methods, so internal components need not provide it.
+pub trait CreateReasoningParser: ReasoningParser + Sized + 'static {
+    /// Construct a parser instance for one request stream.
+    fn create(ctx: ReasoningParserContext) -> Result<Self>;
+}
+
 /// Incremental parser that splits decoded text deltas into reasoning and
 /// content.
 pub trait ReasoningParser: Send {
-    /// Construct a boxed parser instance for one request stream.
-    fn create(tokenizer: DynTokenizer) -> Result<Box<dyn ReasoningParser>>
-    where
-        Self: Sized + 'static;
-
     /// Initialize parser state from prompt token IDs before output deltas
     /// arrive.
     fn initialize(&mut self, _prompt_token_ids: &[u32]) -> Result<()> {
@@ -167,10 +175,6 @@ pub enum ReasoningError {
     Tokenizer(#[from] vllm_tokenizer::TokenizerError),
     #[error("tokenizer is missing reasoning delimiter token `{token}`")]
     MissingToken { token: String },
-    #[error(
-        "`{name}` only provides a unified parser; the same reasoning parser and tool parser should be specified together"
-    )]
-    DummyUnifiedParser { name: String },
 }
 
 #[cfg(test)]

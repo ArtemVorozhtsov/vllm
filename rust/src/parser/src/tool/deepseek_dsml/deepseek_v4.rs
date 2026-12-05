@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use vllm_tokenizer::{DecodedText, DynTokenizer, Tokenizer};
+use vllm_tokenizer::{DecodedText, Tokenizer};
 
 use super::{DeepSeekDsmlToolParser, DsmlTokens};
-use crate::tool::{Result, StructuralTagBuilder, Tool, ToolParser, ToolParserOutput};
+use crate::tool::{
+    CreateToolParser, Result, StructuralTagBuilder, Tool, ToolParser, ToolParserContext,
+    ToolParserOutput,
+};
 
 /// Tool parser for DeepSeek V4 models.
 ///
@@ -48,14 +51,13 @@ impl DeepSeekV4ToolParser {
     }
 }
 
-impl ToolParser for DeepSeekV4ToolParser {
-    fn create(tools: &[Tool], tokenizer: DynTokenizer) -> Result<Box<dyn ToolParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self::new(tools, tokenizer.as_ref())))
+impl CreateToolParser for DeepSeekV4ToolParser {
+    fn create(ctx: ToolParserContext<'_>) -> Result<Self> {
+        Ok(Self::new(ctx.tools, ctx.tokenizer.as_ref()))
     }
+}
 
+impl ToolParser for DeepSeekV4ToolParser {
     fn preserve_special_tokens(&self) -> bool {
         true
     }
@@ -92,7 +94,7 @@ mod tests {
     use super::DeepSeekV4ToolParser;
     use crate::tool::test_utils::{decode_ids, test_tools};
     use crate::tool::tests::assert_tool_framing_preserves_body_whitespace_with;
-    use crate::tool::{ToolParser, ToolParserOutput};
+    use crate::tool::{CreateToolParser, ToolParser, ToolParserContext, ToolParserOutput};
 
     fn build_tool_call(function_name: &str, params: &[(&str, &str)]) -> String {
         let params = params
@@ -286,8 +288,11 @@ mod tests {
     #[test]
     fn deepseek_v4_without_dsml_token_matches_markers_by_spelling() {
         let tokenizer = TestTokenizer::new();
-        let mut parser =
-            DeepSeekV4ToolParser::create(&test_tools(), Arc::new(tokenizer.clone())).unwrap();
+        let mut parser = DeepSeekV4ToolParser::create(ToolParserContext {
+            tools: &test_tools(),
+            tokenizer: Arc::new(tokenizer.clone()),
+        })
+        .unwrap();
         let call = build_tool_call("get_weather", &[("location", "SF")]);
         let ids = tokenizer.encode_ordinary(&call).unwrap();
 

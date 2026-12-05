@@ -13,7 +13,10 @@ use xgrammar_structural_tag::ToolChoice;
 use xgrammar_structural_tag::format::{Format, TokenFormat, TokenValue};
 use xgrammar_structural_tag::tool::ToolChoiceValue;
 
-use super::{Result, UnifiedParser, UnifiedParserError, UnifiedParserOutput, token_id};
+use super::{
+    CreateUnifiedParser, Result, UnifiedParser, UnifiedParserContext, UnifiedParserError,
+    UnifiedParserOutput, token_id,
+};
 use crate::output_grammar::{self, BuiltOutputGrammar, OutputGrammarContext, OutputGrammarError};
 use crate::tool::json::{
     JsonToolCallConfig, JsonToolCallEvent, JsonToolCallWhitespace, JsonToolInput,
@@ -252,14 +255,13 @@ impl InklingUnifiedParser {
     }
 }
 
-impl UnifiedParser for InklingUnifiedParser {
-    fn create(tools: &[Tool], tokenizer: DynTokenizer) -> Result<Box<dyn UnifiedParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Self::new(tools, tokenizer).map(|parser| Box::new(parser) as Box<dyn UnifiedParser>)
+impl CreateUnifiedParser for InklingUnifiedParser {
+    fn create(ctx: UnifiedParserContext<'_>) -> Result<Self> {
+        Self::new(ctx.tools, ctx.tokenizer)
     }
+}
 
+impl UnifiedParser for InklingUnifiedParser {
     fn initialize(&mut self, prompt_token_ids: &[u32]) -> Result<()> {
         self.buffer.clear();
         self.emitted_tool_count = 0;

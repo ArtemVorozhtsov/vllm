@@ -10,9 +10,9 @@ pub use vllm_parser::unified::{
     HfTemplateError, HfUnifiedParser, HyV3UnifiedParser, HyV4UnifiedParser, InklingUnifiedParser,
     KimiK3UnifiedParser, MuseUnifiedParser, ResponseTemplate, UnifiedParser,
 };
+use vllm_parser::unified::{CreateUnifiedParser, UnifiedParserContext};
 use vllm_tokenizer::DynTokenizer;
 
-use crate::error::BoxedError;
 use crate::parser::ParserFactory;
 use crate::request::ChatTool;
 
@@ -32,8 +32,7 @@ pub mod names {
     /// Alias of [`OPENAI_GPTOSS`]: Python's gpt-oss tool parser name.
     pub const OPENAI: &str = "openai";
 
-    /// Executes the checkpoint's Hugging Face `response_template`; built from the
-    /// model's template, never by the parser's named constructor.
+    /// Executes the checkpoint's Hugging Face `response_template`.
     pub const HF: &str = "hf";
     /// Beam checkpoints: [`HF`] with Beam's tool-call grammar, built from the
     /// model's template the same way.
@@ -42,11 +41,11 @@ pub mod names {
 
 /// Constructor signature for one registered unified parser implementation,
 /// given the model's `response_template` or why it is unavailable.
-type UnifiedParserCreator = fn(
-    &[ChatTool],
-    DynTokenizer,
-    &std::result::Result<Arc<ResponseTemplate>, HfTemplateError>,
-) -> std::result::Result<Box<dyn UnifiedParser>, BoxedError>;
+type UnifiedParserCreator = Arc<
+    dyn Fn(UnifiedParserContext<'_>) -> vllm_parser::unified::Result<Box<dyn UnifiedParser>>
+        + Send
+        + Sync,
+>;
 
 /// Registry and model matcher for unified parsers.
 pub type UnifiedParserFactory = ParserFactory<UnifiedParserCreator>;
@@ -75,20 +74,8 @@ impl UnifiedParserFactory {
         factory.register_parser::<HarmonyUnifiedParser>(names::OPENAI_GPTOSS);
         factory.register_alias(names::OPENAI, names::OPENAI_GPTOSS);
         // Opt-in only: no model patterns map to it.
-        factory.register_creator(names::HF, |tools, tokenizer, response_template| {
-            Ok(Box::new(HfUnifiedParser::new(
-                response_template.clone()?,
-                tools,
-                tokenizer,
-            )))
-        });
-        factory.register_creator(names::BEAM, |tools, tokenizer, response_template| {
-            Ok(Box::new(BeamUnifiedParser::new(
-                response_template.clone()?,
-                tools,
-                tokenizer,
-            )))
-        });
+        factory.register_parser::<HfUnifiedParser>(names::HF);
+        factory.register_parser::<BeamUnifiedParser>(names::BEAM);
 
         factory
             .register_pattern("amazon-fmr/ergo", names::ERGO)
@@ -105,12 +92,12 @@ impl UnifiedParserFactory {
         factory
     }
 
-    /// Register one parser type that exposes a static `create()` constructor.
-    pub fn register_parser<T>(&mut self, name: &str) -> &mut Self
-    where
-        T: UnifiedParser + 'static,
-    {
-        self.register_creator(name, |tools, tokenizer, _| Ok(T::create(tools, tokenizer)?))
+    /// Register one parser type by its [`CreateUnifiedParser`] constructor.
+    pub fn register_parser<T: CreateUnifiedParser>(&mut self, name: &str) -> &mut Self {
+        self.register_creator(
+            name,
+            Arc::new(|ctx| Ok(Box::new(T::create(ctx)?) as Box<dyn UnifiedParser>)),
+        )
     }
 
     /// Construct a parser from an exact name, given the model's
@@ -128,12 +115,15 @@ impl UnifiedParserFactory {
             available_names: self.list(),
         })?;
 
-        creator(tools, tokenizer, response_template).map_err(|error| {
-            crate::Error::ParserInitialization {
-                kind: "unified",
-                name: name.to_string(),
-                error,
-            }
+        creator.as_ref()(UnifiedParserContext {
+            tools,
+            tokenizer,
+            response_template,
+        })
+        .map_err(|error| crate::Error::ParserInitialization {
+            kind: "unified",
+            name: name.to_string(),
+            error: error.into(),
         })
     }
 }

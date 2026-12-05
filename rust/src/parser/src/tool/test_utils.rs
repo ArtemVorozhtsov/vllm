@@ -6,6 +6,8 @@ use vllm_tokenizer::DecodedText;
 #[cfg(test)]
 use vllm_tokenizer::{DynTokenizer, Tokenizer};
 
+#[cfg(test)]
+use super::{CreateToolParser, Result, ToolParserContext};
 use super::{ToolParser, ToolParserOutput};
 use crate::tool::Tool;
 
@@ -90,6 +92,14 @@ pub fn test_tools() -> Vec<Tool> {
             defer_loading: None,
         },
     ]
+}
+
+/// Construct `P` as a trait object, for tables of parser types.
+#[cfg(test)]
+pub fn create_boxed<P: CreateToolParser>(
+    ctx: ToolParserContext<'_>,
+) -> Result<Box<dyn ToolParser>> {
+    Ok(Box::new(P::create(ctx)?))
 }
 
 /// A tokenizer for parsers that do not resolve any tokens.

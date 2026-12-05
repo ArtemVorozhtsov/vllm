@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use vllm_tokenizer::{DecodedText, DynTokenizer};
+use vllm_tokenizer::DecodedText;
 use winnow::ascii::{multispace0 as ws0, multispace1 as ws1};
 use winnow::combinator::{alt, delimited, eof, repeat, seq, terminated};
 use winnow::prelude::*;
@@ -11,7 +11,10 @@ use xgrammar_structural_tag::format::Format;
 
 use super::parameters::ToolSchemas;
 use super::utils::{MarkerScanState, parse_buffered_event, safe_text_len_mul, take_until_marker};
-use super::{JsonStyle, Result, ToolCallDelta, ToolParser, ToolParserError, ToolParserOutput};
+use super::{
+    CreateToolParser, JsonStyle, Result, ToolCallDelta, ToolParser, ToolParserContext,
+    ToolParserError, ToolParserOutput,
+};
 use crate::output_grammar::{self, OutputGrammarContext, OutputGrammarError};
 use crate::tool::{StructuralTagBuilder, Tool};
 
@@ -113,14 +116,13 @@ impl MinimaxM2ToolParser {
     }
 }
 
-impl ToolParser for MinimaxM2ToolParser {
-    fn create(tools: &[Tool], _tokenizer: DynTokenizer) -> Result<Box<dyn ToolParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self::new(tools)))
+impl CreateToolParser for MinimaxM2ToolParser {
+    fn create(ctx: ToolParserContext<'_>) -> Result<Self> {
+        Ok(Self::new(ctx.tools))
     }
+}
 
+impl ToolParser for MinimaxM2ToolParser {
     fn structural_tag_builder(&self) -> Option<&dyn StructuralTagBuilder> {
         Some(xgrammar_structural_tag::Model::Minimax.builder())
     }

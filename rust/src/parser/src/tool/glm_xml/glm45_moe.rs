@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use vllm_tokenizer::{DecodedText, DynTokenizer};
+use vllm_tokenizer::DecodedText;
 
 use super::{GlmXmlToolParser, Separator};
-use crate::tool::{Result, Tool, ToolParser, ToolParserOutput};
+use crate::tool::{
+    CreateToolParser, Result, Tool, ToolParser, ToolParserContext, ToolParserOutput,
+};
 
 /// Tool parser for GLM-4.5/4.6 MoE XML-style tool calls.
 ///
@@ -27,14 +29,13 @@ impl Glm45MoeToolParser {
     }
 }
 
-impl ToolParser for Glm45MoeToolParser {
-    fn create(tools: &[Tool], _tokenizer: DynTokenizer) -> Result<Box<dyn ToolParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self::new(tools)))
+impl CreateToolParser for Glm45MoeToolParser {
+    fn create(ctx: ToolParserContext<'_>) -> Result<Self> {
+        Ok(Self::new(ctx.tools))
     }
+}
 
+impl ToolParser for Glm45MoeToolParser {
     fn parse_into(&mut self, chunk: DecodedText, output: &mut ToolParserOutput) -> Result<()> {
         self.0.parse_into(chunk, output)
     }

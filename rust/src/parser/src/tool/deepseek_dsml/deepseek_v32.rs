@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use vllm_tokenizer::{DecodedText, DynTokenizer, Tokenizer};
+use vllm_tokenizer::{DecodedText, Tokenizer};
 
 use super::{DeepSeekDsmlToolParser, DsmlTokens};
-use crate::tool::{Result, StructuralTagBuilder, Tool, ToolParser, ToolParserOutput};
+use crate::tool::{
+    CreateToolParser, Result, StructuralTagBuilder, Tool, ToolParser, ToolParserContext,
+    ToolParserOutput,
+};
 
 /// Tool parser for DeepSeek V3.2 models.
 ///
@@ -45,14 +48,13 @@ impl DeepSeekV32ToolParser {
     }
 }
 
-impl ToolParser for DeepSeekV32ToolParser {
-    fn create(tools: &[Tool], tokenizer: DynTokenizer) -> Result<Box<dyn ToolParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self::new(tools, tokenizer.as_ref())))
+impl CreateToolParser for DeepSeekV32ToolParser {
+    fn create(ctx: ToolParserContext<'_>) -> Result<Self> {
+        Ok(Self::new(ctx.tools, ctx.tokenizer.as_ref()))
     }
+}
 
+impl ToolParser for DeepSeekV32ToolParser {
     fn preserve_special_tokens(&self) -> bool {
         true
     }

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use vllm_tokenizer::{DecodedText, DynTokenizer};
+use vllm_tokenizer::DecodedText;
 
 use super::{JsonToolCallConfig, JsonToolCallParser, JsonToolCallWhitespace};
-use crate::tool::{Result, StructuralTagBuilder, Tool, ToolParser, ToolParserOutput};
+use crate::tool::{
+    CreateToolParser, Result, StructuralTagBuilder, Tool, ToolParser, ToolParserContext,
+    ToolParserOutput,
+};
 
 const QWEN3_JSON_CONFIG: JsonToolCallConfig = JsonToolCallConfig {
     parser_name: "Qwen3 JSON",
@@ -46,14 +49,13 @@ impl Qwen3JsonToolParser {
     }
 }
 
-impl ToolParser for Qwen3JsonToolParser {
-    fn create(tools: &[Tool], _tokenizer: DynTokenizer) -> Result<Box<dyn ToolParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self::new(tools)))
+impl CreateToolParser for Qwen3JsonToolParser {
+    fn create(ctx: ToolParserContext<'_>) -> Result<Self> {
+        Ok(Self::new(ctx.tools))
     }
+}
 
+impl ToolParser for Qwen3JsonToolParser {
     fn structural_tag_builder(&self) -> Option<&dyn StructuralTagBuilder> {
         Some(xgrammar_structural_tag::Model::Qwen3.builder())
     }

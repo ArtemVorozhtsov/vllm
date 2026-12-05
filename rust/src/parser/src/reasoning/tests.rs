@@ -7,10 +7,11 @@ use vllm_tokenizer::test_utils::{TestTokenizer, decode_chunks, decode_ids};
 use vllm_tokenizer::{DecodedText, DynTokenizer, TokenAnchor, TokenAttribution, Tokenizer as _};
 
 use super::{
-    CohereCmdReasoningParser, DeepSeekR1ReasoningParser, DeepSeekV3ReasoningParser,
-    DelimitedReasoningParser, DelimitedReasoningParserBuilder, Glm45ReasoningParser,
-    KimiReasoningParser, MiniMaxM3ReasoningParser, Qwen3ReasoningParser, ReasoningDelta,
-    ReasoningParser, Result, SeedOssReasoningParser, Step3p5ReasoningParser,
+    CohereCmdReasoningParser, CreateReasoningParser, DeepSeekR1ReasoningParser,
+    DeepSeekV3ReasoningParser, DelimitedReasoningParser, DelimitedReasoningParserBuilder,
+    Glm45ReasoningParser, KimiReasoningParser, MiniMaxM3ReasoningParser, Qwen3ReasoningParser,
+    ReasoningDelta, ReasoningParser, ReasoningParserContext, Result, SeedOssReasoningParser,
+    Step3p5ReasoningParser,
 };
 
 pub(crate) const THINK_START_ID: u32 = 256;
@@ -190,61 +191,66 @@ type FamilyCase = (
     &'static str,
 );
 
+/// Construct `P` as a trait object, for tables of parser types.
+fn boxed<P: CreateReasoningParser>(tokenizer: DynTokenizer) -> Result<Box<dyn ReasoningParser>> {
+    Ok(Box::new(P::create(ReasoningParserContext { tokenizer })?))
+}
+
 /// The reasoning families built on [`DelimitedReasoningParser`]. DeepSeek V4,
 /// GLM-4.7, Kimi K2, and MiMo alias the DeepSeek V3 parser.
 fn delimited_families() -> Vec<FamilyCase> {
     vec![
         (
             "qwen3",
-            Qwen3ReasoningParser::create,
+            boxed::<Qwen3ReasoningParser>,
             THINK_START_ID,
             "</think>",
         ),
         (
             "deepseek_r1",
-            DeepSeekR1ReasoningParser::create,
+            boxed::<DeepSeekR1ReasoningParser>,
             THINK_START_ID,
             "</think>",
         ),
         (
             "deepseek_v3",
-            DeepSeekV3ReasoningParser::create,
+            boxed::<DeepSeekV3ReasoningParser>,
             THINK_START_ID,
             "</think>",
         ),
         (
             "glm45",
-            Glm45ReasoningParser::create,
+            boxed::<Glm45ReasoningParser>,
             THINK_START_ID,
             "</think>",
         ),
         (
             "kimi",
-            KimiReasoningParser::create,
+            boxed::<KimiReasoningParser>,
             MINIMAX_THINK_START_ID,
             "◁/think▷",
         ),
         (
             "cohere_cmd",
-            CohereCmdReasoningParser::create,
+            boxed::<CohereCmdReasoningParser>,
             START_THINKING_ID,
             "<|END_THINKING|>",
         ),
         (
             "seed_oss",
-            SeedOssReasoningParser::create,
+            boxed::<SeedOssReasoningParser>,
             SEED_THINK_START_ID,
             "</seed:think>",
         ),
         (
             "minimax_m3",
-            MiniMaxM3ReasoningParser::create,
+            boxed::<MiniMaxM3ReasoningParser>,
             MM_THINK_START_ID,
             "</mm:think>",
         ),
         (
             "step3p5",
-            Step3p5ReasoningParser::create,
+            boxed::<Step3p5ReasoningParser>,
             THINK_START_ID,
             "</think>",
         ),
@@ -253,8 +259,12 @@ fn delimited_families() -> Vec<FamilyCase> {
 
 #[test]
 fn deepseek_v3_preserves_special_tokens_only_for_special_delimiters() {
-    let create =
-        |tokenizer: TestTokenizer| DeepSeekV3ReasoningParser::create(Arc::new(tokenizer)).unwrap();
+    let create = |tokenizer: TestTokenizer| {
+        DeepSeekV3ReasoningParser::create(ReasoningParserContext {
+            tokenizer: Arc::new(tokenizer),
+        })
+        .unwrap()
+    };
     let special = TestTokenizer::new()
         .with_regular_token("<think>", 300)
         .with_special_token("</think>", 301);

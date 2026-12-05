@@ -1,28 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use vllm_tokenizer::{DecodedText, DynTokenizer};
+use vllm_tokenizer::DecodedText;
 
 use super::{DeepSeekDsmlToolParser, DsmlTokens};
-use crate::tool::{Result, StructuralTagBuilder, Tool, ToolParser, ToolParserOutput};
+use crate::tool::{
+    CreateToolParser, Result, StructuralTagBuilder, ToolParser, ToolParserContext, ToolParserOutput,
+};
 
 /// Tool parser for DeepSeek V4.1's spaced DSML tags.
 ///
 /// Arguments stream as their parameter values arrive.
 pub struct DeepSeekV41ToolParser(DeepSeekDsmlToolParser);
 
-impl ToolParser for DeepSeekV41ToolParser {
-    fn create(tools: &[Tool], tokenizer: DynTokenizer) -> Result<Box<dyn ToolParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self(DeepSeekDsmlToolParser::new(
-            tools,
-            tokenizer.as_ref(),
+impl CreateToolParser for DeepSeekV41ToolParser {
+    fn create(ctx: ToolParserContext<'_>) -> Result<Self> {
+        Ok(Self(DeepSeekDsmlToolParser::new(
+            ctx.tools,
+            ctx.tokenizer.as_ref(),
             DsmlTokens::V41,
-        ))))
+        )))
     }
+}
 
+impl ToolParser for DeepSeekV41ToolParser {
     fn preserve_special_tokens(&self) -> bool {
         true
     }

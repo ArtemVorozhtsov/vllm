@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use vllm_tokenizer::{DecodedText, DynTokenizer};
+use vllm_tokenizer::DecodedText;
 
 use super::{DeepSeekJsonFormat, DeepSeekJsonToolParser};
-use crate::tool::{Result, StructuralTagBuilder, Tool, ToolParser, ToolParserOutput};
+use crate::tool::{
+    CreateToolParser, Result, StructuralTagBuilder, Tool, ToolParser, ToolParserContext,
+    ToolParserOutput,
+};
 
 /// Tool parser for DeepSeek V3 JSON-fenced tool calls.
 ///
@@ -29,14 +32,13 @@ impl DeepSeekV3ToolParser {
     }
 }
 
-impl ToolParser for DeepSeekV3ToolParser {
-    fn create(tools: &[Tool], _tokenizer: DynTokenizer) -> Result<Box<dyn ToolParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Ok(Box::new(Self::new(tools)))
+impl CreateToolParser for DeepSeekV3ToolParser {
+    fn create(ctx: ToolParserContext<'_>) -> Result<Self> {
+        Ok(Self::new(ctx.tools))
     }
+}
 
+impl ToolParser for DeepSeekV3ToolParser {
     fn structural_tag_builder(&self) -> Option<&dyn StructuralTagBuilder> {
         Some(xgrammar_structural_tag::Model::DeepSeekR1.builder())
     }

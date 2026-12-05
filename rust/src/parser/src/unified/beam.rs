@@ -47,8 +47,8 @@ use xgrammar_structural_tag::tool::{
 };
 
 use super::{
-    HfPosition, HfUnifiedParser, ResponseTemplate, Result, UnifiedParser, UnifiedParserError,
-    UnifiedParserOutput,
+    CreateUnifiedParser, HfPosition, HfUnifiedParser, ResponseTemplate, Result, UnifiedParser,
+    UnifiedParserContext, UnifiedParserOutput,
 };
 use crate::output_grammar::arguments::{
     self, ArgumentOptions, ArgumentSyntax, JsonType, ParameterKey, Parameters, ValueOption, one_of,
@@ -118,14 +118,17 @@ impl BeamUnifiedParser {
     }
 }
 
-impl UnifiedParser for BeamUnifiedParser {
-    fn create(_tools: &[Tool], _tokenizer: DynTokenizer) -> Result<Box<dyn UnifiedParser>> {
-        Err(UnifiedParserError::NoNamedConstructor {
-            parser: "beam",
-            built_from: "the checkpoint's response_template",
-        })
+impl CreateUnifiedParser for BeamUnifiedParser {
+    fn create(ctx: UnifiedParserContext<'_>) -> Result<Self> {
+        Ok(Self::new(
+            ctx.response_template.clone()?,
+            ctx.tools,
+            ctx.tokenizer,
+        ))
     }
+}
 
+impl UnifiedParser for BeamUnifiedParser {
     fn initialize(&mut self, prompt_token_ids: &[u32]) -> Result<()> {
         self.inner.initialize(prompt_token_ids)
     }

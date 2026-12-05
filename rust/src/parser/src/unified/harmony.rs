@@ -62,7 +62,10 @@ use winnow::combinator::{alt, seq};
 use winnow::error::ModalResult;
 use winnow::prelude::*;
 
-use super::{Result, UnifiedParser, UnifiedParserOutput, marker_token};
+use super::{
+    CreateUnifiedParser, Result, UnifiedParser, UnifiedParserContext, UnifiedParserOutput,
+    marker_token,
+};
 use crate::output_grammar::{self, BuiltOutputGrammar, OutputGrammarContext};
 use crate::tool::{Tool, ToolCallDelta};
 use crate::utils::{
@@ -378,14 +381,13 @@ impl HarmonyUnifiedParser {
     }
 }
 
-impl UnifiedParser for HarmonyUnifiedParser {
-    fn create(tools: &[Tool], tokenizer: DynTokenizer) -> Result<Box<dyn UnifiedParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Self::new(tools, tokenizer).map(|parser| Box::new(parser) as Box<dyn UnifiedParser>)
+impl CreateUnifiedParser for HarmonyUnifiedParser {
+    fn create(ctx: UnifiedParserContext<'_>) -> Result<Self> {
+        Self::new(ctx.tools, ctx.tokenizer)
     }
+}
 
+impl UnifiedParser for HarmonyUnifiedParser {
     fn initialize(&mut self, prompt_token_ids: &[u32]) -> Result<()> {
         // The generation prompt ends with `<|start|>assistant`, so the
         // completion starts with the header of the first message, like

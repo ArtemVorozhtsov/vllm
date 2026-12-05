@@ -47,7 +47,10 @@ use winnow::prelude::*;
 use winnow::stream::Partial;
 use winnow::token::{literal, rest, take_till, take_until, take_while};
 
-use super::{Result, UnifiedParser, UnifiedParserError, UnifiedParserOutput, token_id};
+use super::{
+    CreateUnifiedParser, Result, UnifiedParser, UnifiedParserContext, UnifiedParserError,
+    UnifiedParserOutput, token_id,
+};
 use crate::schema::{JsonType, OptionSource, SchemaRoot};
 use crate::tool::{JsonStyle, OpenToolCall, Tool};
 use crate::unified::parsing_failed;
@@ -335,14 +338,13 @@ impl MuseUnifiedParser {
     }
 }
 
-impl UnifiedParser for MuseUnifiedParser {
-    fn create(tools: &[Tool], tokenizer: DynTokenizer) -> Result<Box<dyn UnifiedParser>>
-    where
-        Self: Sized + 'static,
-    {
-        Self::new(tools, tokenizer).map(|parser| Box::new(parser) as Box<dyn UnifiedParser>)
+impl CreateUnifiedParser for MuseUnifiedParser {
+    fn create(ctx: UnifiedParserContext<'_>) -> Result<Self> {
+        Self::new(ctx.tools, ctx.tokenizer)
     }
+}
 
+impl UnifiedParser for MuseUnifiedParser {
     fn initialize(&mut self, _prompt_token_ids: &[u32]) -> Result<()> {
         // The generation prompt always ends with `<|start|>assistant`, so the
         // completion starts with the bare ` to=RECIPIENT<|message|>` header
